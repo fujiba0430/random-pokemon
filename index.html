@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ランダムポケモン図鑑</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .card {
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 24px;
+      padding: 40px;
+      width: 100%;
+      max-width: 420px;
+      text-align: center;
+      color: white;
+      box-shadow: 0 25px 50px rgba(0,0,0,0.5);
+      transition: all 0.3s ease;
+    }
+
+    .pokemon-id {
+      font-size: 14px;
+      color: rgba(255,255,255,0.4);
+      letter-spacing: 2px;
+      margin-bottom: 8px;
+    }
+
+    .pokemon-name {
+      font-size: 36px;
+      font-weight: 800;
+      text-transform: capitalize;
+      margin-bottom: 4px;
+      letter-spacing: 1px;
+    }
+
+    .pokemon-name-jp {
+      font-size: 16px;
+      color: rgba(255,255,255,0.5);
+      margin-bottom: 24px;
+    }
+
+    .image-container {
+      position: relative;
+      width: 200px;
+      height: 200px;
+      margin: 0 auto 24px;
+    }
+
+    .glow {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--type-color, #888) 0%, transparent 70%);
+      opacity: 0.3;
+      filter: blur(20px);
+    }
+
+    .pokemon-img {
+      position: relative;
+      width: 200px;
+      height: 200px;
+      object-fit: contain;
+      filter: drop-shadow(0 10px 20px rgba(0,0,0,0.4));
+      transition: transform 0.3s ease;
+    }
+
+    .pokemon-img:hover { transform: scale(1.08) translateY(-4px); }
+
+    .types {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin-bottom: 28px;
+    }
+
+    .type-badge {
+      padding: 6px 18px;
+      border-radius: 20px;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: white;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+
+    .stat-item {
+      background: rgba(255,255,255,0.07);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: rgba(255,255,255,0.4);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 22px;
+      font-weight: 700;
+    }
+
+    .stat-bar-wrap {
+      background: rgba(255,255,255,0.1);
+      border-radius: 4px;
+      height: 4px;
+      margin-top: 6px;
+      overflow: hidden;
+    }
+
+    .stat-bar {
+      height: 100%;
+      border-radius: 4px;
+      background: var(--type-color, #888);
+      transition: width 0.8s ease;
+    }
+
+    .btn {
+      background: linear-gradient(135deg, var(--type-color, #888), rgba(255,255,255,0.2));
+      border: none;
+      color: white;
+      font-size: 18px;
+      font-weight: 700;
+      padding: 16px 40px;
+      border-radius: 16px;
+      cursor: pointer;
+      width: 100%;
+      letter-spacing: 1px;
+      transition: all 0.2s ease;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+    }
+
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(0,0,0,0.4); }
+    .btn:active { transform: translateY(0); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .loading {
+      display: none;
+      font-size: 48px;
+      animation: spin 1s linear infinite;
+      margin: 40px 0;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .fade-in { animation: fadeIn 0.5s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body>
+  <div class="card" id="card">
+    <div class="pokemon-id" id="pid"></div>
+    <div class="pokemon-name" id="pname"></div>
+    <div class="pokemon-name-jp" id="pname-jp"></div>
+    <div class="loading" id="loading">⚡</div>
+    <div id="content">
+      <div class="image-container">
+        <div class="glow" id="glow"></div>
+        <img class="pokemon-img" id="pimg" src="" alt="">
+      </div>
+      <div class="types" id="types"></div>
+      <div class="stats" id="stats"></div>
+    </div>
+    <button class="btn" id="btn" onclick="loadRandom()">✨ 次のポケモン</button>
+  </div>
+
+  <script>
+    const TYPE_COLORS = {
+      normal: '#A8A878', fire: '#F08030', water: '#6890F0', electric: '#F8D030',
+      grass: '#78C850', ice: '#98D8D8', fighting: '#C03028', poison: '#A040A0',
+      ground: '#E0C068', flying: '#A890F0', psychic: '#F85888', bug: '#A8B820',
+      rock: '#B8A038', ghost: '#705898', dragon: '#7038F8', dark: '#705848',
+      steel: '#B8B8D0', fairy: '#EE99AC'
+    };
+
+    const STAT_LABELS = {
+      hp: 'HP', attack: 'こうげき', defense: 'ぼうぎょ',
+      'special-attack': 'とくこう', 'special-defense': 'とくぼう', speed: 'すばやさ'
+    };
+
+    const MAX_POKEMON = 1025;
+
+    async function loadRandom() {
+      const id = Math.floor(Math.random() * MAX_POKEMON) + 1;
+      const btn = document.getElementById('btn');
+      const loading = document.getElementById('loading');
+      const content = document.getElementById('content');
+
+      btn.disabled = true;
+      loading.style.display = 'block';
+      content.style.display = 'none';
+
+      try {
+        const [pokeRes, speciesRes] = await Promise.all([
+          fetch(`https://pokeapi.co/api/v2/pokemon/${id}`),
+          fetch(`https://pokeapi.co/api/v2/pokemon-species/${id}`)
+        ]);
+        const data = await pokeRes.json();
+        const species = await speciesRes.json();
+
+        const jpName = species.names.find(n => n.language.name === 'ja-Hrkt')?.name
+                    || species.names.find(n => n.language.name === 'ja')?.name
+                    || '';
+
+        const mainType = data.types[0].type.name;
+        const color = TYPE_COLORS[mainType] || '#888';
+        document.documentElement.style.setProperty('--type-color', color);
+
+        document.getElementById('pid').textContent = `No.${String(id).padStart(4, '0')}`;
+        document.getElementById('pname').textContent = data.name;
+        document.getElementById('pname-jp').textContent = jpName;
+
+        const img = document.getElementById('pimg');
+        img.src = data.sprites.other['official-artwork'].front_default
+               || data.sprites.front_default;
+        img.alt = data.name;
+
+        const typesEl = document.getElementById('types');
+        typesEl.innerHTML = data.types.map(t =>
+          `<span class="type-badge" style="background:${TYPE_COLORS[t.type.name] || '#888'}">${t.type.name}</span>`
+        ).join('');
+
+        const statsEl = document.getElementById('stats');
+        const statSubset = ['hp', 'attack', 'defense', 'speed'];
+        statsEl.innerHTML = data.stats
+          .filter(s => statSubset.includes(s.stat.name))
+          .map(s => `
+            <div class="stat-item">
+              <div class="stat-label">${STAT_LABELS[s.stat.name] || s.stat.name}</div>
+              <div class="stat-value">${s.base_stat}</div>
+              <div class="stat-bar-wrap">
+                <div class="stat-bar" style="width:${Math.min(s.base_stat / 255 * 100, 100)}%"></div>
+              </div>
+            </div>
+          `).join('');
+
+        loading.style.display = 'none';
+        content.style.display = 'block';
+        content.classList.remove('fade-in');
+        void content.offsetWidth;
+        content.classList.add('fade-in');
+
+      } catch (e) {
+        document.getElementById('pname').textContent = 'エラーが発生しました';
+        loading.style.display = 'none';
+        content.style.display = 'block';
+      }
+
+      btn.disabled = false;
+    }
+
+    loadRandom();
+  </script>
+</body>
+</html>
